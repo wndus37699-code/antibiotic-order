@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>항생제 처방 시스템 - Genitourinary Tract</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background:#1a1f2e;
+  color:#c8d0e0;
+  font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+  font-size:12px;
+  height:100vh;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+
+/* ── Tabs ── */
+.tab-bar {
+  background:#0f172a;
+  padding:5px 10px 0;
+  display:flex; gap:4px;
+  border-bottom:2px solid #2a3548;
+  flex-shrink:0;
+}
+.tab {
+  padding:4px 14px;
+  border-radius:4px 4px 0 0;
+  cursor:pointer; font-size:11px; font-weight:bold;
+  border:1px solid transparent; border-bottom:none;
+}
+.tab.empirical   { background:#1e88e5; color:#fff; border-color:#1565c0; }
+.tab.pathogen    { background:#2a3548; color:#90caf9; border-color:#3a4a60; }
+.tab.prophylactic{ background:#2a3548; color:#90caf9; border-color:#3a4a60; }
+
+/* ── Workspace: 2 equal rows ── */
+.workspace {
+  flex:1; display:flex; flex-direction:column;
+  gap:5px; padding:5px; overflow:hidden;
+}
+.row {
+  flex:1; display:flex; gap:5px;
+  overflow:hidden; min-height:0;
+}
+
+/* ── Generic panel ── */
+.panel {
+  background:#111827;
+  border:1px solid #2a3548;
+  border-radius:3px;
+  display:flex; flex-direction:column;
+  overflow:hidden; min-height:0;
+}
+.panel-hd {
+  background:#162032;
+  padding:3px 8px;
+  font-size:11px; font-weight:bold; color:#90caf9;
+  border-bottom:1px solid #2a3548;
+  display:flex; align-items:center; gap:6px;
+  flex-shrink:0;
+}
+.panel-hd::before {
+  content:''; display:inline-block;
+  width:3px; height:11px; background:#1e88e5; border-radius:2px;
+}
+
+/* ════ ROW 1 ════ */
+
+/* Anatomic Site */
+.anatomic { width:22%; flex-shrink:0; }
+.anatomic-hd {
+  background:#162032; padding:3px 8px;
+  font-size:11px; font-weight:bold; color:#90caf9;
+  border-bottom:1px solid #2a3548;
+  display:flex; align-items:center; gap:4px;
+  cursor:pointer; flex-shrink:0;
+}
+.anatomic-hd::before { content:'▼'; font-size:9px; color:#60a5fa; }
+.site-list { list-style:none; overflow-y:auto; flex:1; }
+.site-list li {
+  padding:4px 11px; cursor:pointer;
+  border-bottom:1px solid #1a2332;
+  color:#a0aec0; font-size:11px; transition:background .12s;
+}
+.site-list li:hover { background:#1e2d42; color:#e2e8f0; }
+.site-list li.selected { background:#1e88e5; color:#fff; font-weight:bold; }
+
+/* Diagnosis */
+.diagnosis { flex:1; }
+.diag-sort { margin-left:auto; font-size:10px; color:#60748a; font-weight:normal; }
+.diag-scroll { overflow-y:auto; flex:1; padding:4px; }
+.diag-grid {
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:2px;
+  align-content:start;
+}
+.diag-item {
+  padding:5px 8px; cursor:pointer;
+  border:1px solid #2a3548; border-radius:2px;
+  color:#a0aec0; font-size:11px;
+  background:#0f172a; transition:all .12s;
+}
+.diag-item:hover { background:#1e2d42; color:#e2e8f0; border-color:#3a5a80; }
+.diag-item.selected { background:#1e3a5f; color:#90caf9; border-color:#1e88e5; font-weight:bold; }
+
+/* Culture Results */
+.culture { width:32%; flex-shrink:0; }
+
+.culture-timeline {
+  padding:4px 7px 3px;
+  border-bottom:1px solid #2a3548;
+  flex-shrink:0;
+}
+
+.tl-main {
+  display:flex; align-items:center; gap:4px;
+}
+
+/* center: ticks + slider + labels */
+.tl-center { flex:1; display:flex; flex-direction:column; gap:0; }
+
+.tl-track {
+  display:flex; justify-content:space-between;
+  padding:0 4px;
+}
+.tl-tick {
+  width:1px; height:5px;
+  background:#5a7a9a; border-radius:1px;
+}
+
+.tl-slider-row { position:relative; height:14px; margin:0 0; }
+.tl-slider {
+  position:absolute; left:0; top:50%; transform:translateY(-50%);
+  width:100%; height:4px;
+  -webkit-appearance:none; appearance:none;
+  background:#2a3a50;
+  border-radius:2px; cursor:pointer; outline:none;
+}
+.tl-slider::-webkit-slider-thumb {
+  -webkit-appearance:none;
+  width:13px; height:13px;
+  background:#e8eef4; border-radius:50%;
+  border:2px solid #8aaccc; cursor:pointer;
+  box-shadow:0 1px 4px rgba(0,0,0,.6);
+}
+
+.tl-labels {
+  display:flex; justify-content:space-between;
+  padding:0 0px; margin-top:1px;
+}
+.tl-label {
+  font-size:10px; color:#90caf9;
+  cursor:pointer;
+  transition:color .12s; white-space:nowrap;
+  text-align:center; min-width:0;
+}
+.tl-label:hover { color:#e2e8f0; }
+.tl-label.active { color:#fbbf24; font-weight:bold; }
+
+.tl-icons { display:flex; gap:3px; flex-shrink:0; align-items:center; }
+.tl-icon {
+  width:20px; height:20px;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:4px; cursor:pointer; font-size:12px;
+}
+.tl-icon.red    { background:#c62828; color:#fff; }
+.tl-icon.purple { background:#5c35b5; color:#fff; }
+
+.culture-table { width:100%; border-collapse:collapse; font-size:10px; }
+.culture-table th {
+  background:#162032; padding:4px 7px;
+  color:#90caf9; border-bottom:1px solid #2a3548;
+  text-align:left; font-weight:normal;
+}
+.culture-table td {
+  padding:4px 7px; border-bottom:1px solid #1a2332; color:#a0aec0;
+}
+
+/* ════ ROW 2 ════ */
+
+/* Clinical Setting */
+.clinical { width:22%; flex-shrink:0; }
+.clinical-list { list-style:none; padding:4px; overflow-y:auto; flex:1; }
+.clinical-list li {
+  padding:4px 10px; cursor:pointer;
+  border:1px solid #2a3548; border-radius:2px;
+  margin-bottom:3px; color:#a0aec0; font-size:11px;
+  background:#0f172a; transition:all .12s;
+}
+.clinical-list li:hover { background:#1e2d42; color:#e2e8f0; }
+.clinical-list li.selected { background:#1e3a5f; color:#90caf9; border-color:#1e88e5; font-weight:bold; }
+
+/* Recommended */
+.recommended { flex:1; }
+.rec-body {
+  padding:6px 10px; display:flex;
+  flex-direction:column; gap:6px;
+  overflow-y:auto; flex:1;
+}
+.drug-row { display:grid; grid-template-columns:80px 1fr; align-items:center; gap:6px; }
+.drug-label { color:#60a5fa; font-size:11px; font-weight:bold; }
+.drug-input {
+  background:#0f172a; border:1px solid #3a4a60;
+  color:#e2e8f0; padding:3px 7px; border-radius:2px;
+  font-size:11px; font-family:inherit; transition:border-color .12s;
+}
+.drug-input:focus { outline:none; border-color:#1e88e5; }
+.comments-wrap { display:flex; flex-direction:column; flex:1; min-height:0; }
+.comments-label {
+  color:#60a5fa; font-size:11px; font-weight:bold;
+  display:flex; align-items:center; gap:5px; margin-bottom:3px;
+}
+.comments-label::before {
+  content:''; display:inline-block;
+  width:3px; height:11px; background:#1e88e5; border-radius:2px;
+}
+.comments-area {
+  background:#0f172a; border:1px solid #3a4a60;
+  color:#c8d0e0; padding:5px 7px; border-radius:2px;
+  font-size:11px; font-family:inherit;
+  width:100%; resize:none; flex:1; min-height:0;
+  line-height:1.55;
+}
+.comments-area:focus { outline:none; border-color:#1e88e5; }
+
+/* Antibiotics */
+.antibiotics { width:32%; flex-shrink:0; }
+.ab-search-bar {
+  display:flex; align-items:center; gap:4px;
+  padding:4px 6px; border-bottom:1px solid #2a3548; flex-shrink:0;
+}
+.ab-search-icon { color:#60a5fa; font-size:12px; }
+.ab-search-input {
+  flex:1; background:#0f172a; border:1px solid #3a4a60;
+  color:#e2e8f0; padding:3px 6px; border-radius:2px;
+  font-size:11px; font-family:inherit;
+}
+.ab-search-input:focus { outline:none; border-color:#1e88e5; }
+.ab-search-btn {
+  padding:3px 10px; background:#1e3a5f;
+  border:1px solid #2a5a8f; border-radius:2px;
+  color:#90caf9; font-size:11px; cursor:pointer;
+  transition:background .12s;
+}
+.ab-search-btn:hover { background:#1e5799; }
+
+.drug-table { width:100%; border-collapse:collapse; font-size:11px; }
+.drug-table th {
+  background:#162032; padding:4px 7px;
+  color:#90caf9; border-bottom:1px solid #2a3548;
+  text-align:center; font-weight:normal;
+}
+.drug-table td {
+  padding:4px 7px; border-bottom:1px solid #1a2332;
+  color:#c8d0e0; vertical-align:middle;
+}
+.drug-table tr:hover td { background:#1a2740; cursor:pointer; }
+.drug-table tr.checked td { background:#1a2d4a; }
+
+.drug-checkbox { accent-color:#1e88e5; width:13px; height:13px; cursor:pointer; }
+.drug-main   { color:#e2e8f0; font-size:11px; }
+.drug-gen    { color:#90caf9; }
+.drug-detail { color:#718096; font-size:10px; }
+
+.restricted-badge {
+  display:inline-block; padding:2px 5px;
+  background:#1a2d4a; border:1px solid #2a4a6a;
+  border-radius:2px; color:#63b3ed; font-size:10px;
+  cursor:pointer; transition:all .12s; white-space:nowrap;
+}
+.restricted-badge:hover { background:#1e5799; border-color:#1e88e5; color:#fff; }
+
+.ab-footer {
+  padding:4px 6px; border-top:1px solid #2a3548;
+  display:flex; justify-content:flex-end; flex-shrink:0;
+}
+.select-copy-btn {
+  padding:3px 12px; background:#1e3a5f;
+  border:1px solid #1e88e5; border-radius:2px;
+  color:#90caf9; font-size:11px; cursor:pointer; transition:background .12s;
+}
+.select-copy-btn:hover { background:#1e5799; }
+
+.no-data { color:#3a4a60; text-align:center; padding:14px; font-size:11px; }
+
+::-webkit-scrollbar { width:5px; }
+::-webkit-scrollbar-track { background:#0f172a; }
+::-webkit-scrollbar-thumb { background:#2a3f5a; border-radius:3px; }
+</style>
+</head>
+<body>
+
+<div class="tab-bar">
+  <div class="tab empirical">Empirical antibiotics</div>
+  <div class="tab pathogen">Pathogen-specific</div>
+  <div class="tab prophylactic">Prophylactic antibiotics</div>
+</div>
+
+<div class="workspace">
+
+  <!-- ═══ ROW 1 ═══ -->
+  <div class="row">
+
+    <!-- Anatomic Site -->
+    <div class="panel anatomic">
+      <div class="anatomic-hd">Anatomic Site</div>
+      <ul class="site-list">
+        <li>Bone &amp; Joint</li>
+        <li>Central Nervous system</li>
+        <li>Eye</li>
+        <li>Ear</li>
+        <li>Paranasal sinus</li>
+        <li>Salivary gland</li>
+        <li>Mouth</li>
+        <li>Pharynx</li>
+        <li>Respiratory tract</li>
+        <li>Cardiovascular system</li>
+        <li>Gastrointestinal tract</li>
+        <li>Hepatobiliary</li>
+        <li class="selected">Genitourinary tract</li>
+      </ul>
+    </div>
+
+    <!-- Diagnosis -->
+    <div class="panel diagnosis">
+      <div class="panel-hd">
+        Diagnosis
+        <span class="diag-sort">이름 정렬</span>
+      </div>
+      <div class="diag-scroll">
+        <div class="diag-grid">
+          <div class="diag-item" onclick="selectDiag(this)">Asymptomatic bacteriuria</div>
+          <div class="diag-item selected" onclick="selectDiag(this)">Cystitis</div>
+          <div class="diag-item" onclick="selectDiag(this)">Pyelonephritis</div>
+          <div class="diag-item" onclick="selectDiag(this)">Prostatitis</div>
+          <div class="diag-item" onclick="selectDiag(this)">Epididymo-orchitis</div>
+          <div class="diag-item" onclick="selectDiag(this)">Cervicitis</div>
+          <div class="diag-item" onclick="selectDiag(this)">Endomyometritis</div>
+          <div class="diag-item" onclick="selectDiag(this)">Episiotomy infection</div>
+          <div class="diag-item" onclick="selectDiag(this)">Vaginitis</div>
+          <div class="diag-item" onclick="selectDiag(this)">Pelvic inflammatory disease</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Culture Results -->
+    <div class="panel culture">
+      <div class="panel-hd">Culture results</div>
+      <div class="culture-timeline">
+        <div class="tl-main">
+          <div class="tl-center">
+            <div class="tl-track">
+              <div class="tl-tick"></div>
+              <div class="tl-tick"></div>
+              <div class="tl-tick"></div>
+              <div class="tl-tick"></div>
+              <div class="tl-tick"></div>
+              <div class="tl-tick"></div>
+              <div class="tl-tick"></div>
+            </div>
+            <div class="tl-slider-row">
+              <input class="tl-slider" type="range" min="0" max="6" value="0" id="tlSlider"
+                oninput="onSlider(this.value)">
+            </div>
+            <div class="tl-labels" id="tlLabels">
+              <span class="tl-label active" data-idx="0">1주</span>
+              <span class="tl-label" data-idx="1">2주</span>
+              <span class="tl-label" data-idx="2">1달</span>
+              <span class="tl-label" data-idx="3">3달</span>
+              <span class="tl-label" data-idx="4">6달</span>
+              <span class="tl-label" data-idx="5">1년</span>
+              <span class="tl-label" data-idx="6">3년</span>
+            </div>
+          </div>
+          <div class="tl-icons">
+            <div class="tl-icon red"    title="새로고침">↺</div>
+            <div class="tl-icon purple" title="달력">📅</div>
+          </div>
+        </div>
+      </div>
+      <!-- table in single bordered box -->
+      <div style="overflow-y:auto;flex:1;min-height:0;border:1px solid #2a3548;margin:4px 5px 5px;border-radius:2px;">
+        <table class="culture-table">
+          <thead><tr>
+            <th style="width:28%;">접수일</th>
+            <th style="width:30%;">검사명</th>
+            <th>검사결과</th>
+          </tr></thead>
+          <tbody>
+            <tr><td colspan="3" class="no-data">조회된 결과가 없습니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /row1 -->
+
+  <!-- ═══ ROW 2 ═══ -->
+  <div class="row">
+
+    <!-- Clinical Setting -->
+    <div class="panel clinical">
+      <div class="panel-hd">Clinical Setting</div>
+      <ul class="clinical-list">
+        <li class="selected" onclick="selectClinical(this)">Pregnancy</li>
+        <li onclick="selectClinical(this)">Prior to intervention</li>
+      </ul>
+    </div>
+
+    <!-- Recommended Antibiotics -->
+    <div class="panel recommended">
+      <div class="panel-hd">Recommended antibiotics</div>
+      <div class="rec-body">
+        <div class="drug-row">
+          <div class="drug-label">First Drug</div>
+          <input class="drug-input" type="text" id="firstDrug" placeholder="">
+        </div>
+        <div class="drug-row">
+          <div class="drug-label">Second Drug</div>
+          <input class="drug-input" type="text" id="secondDrug" placeholder="">
+        </div>
+        <div class="comments-wrap">
+          <div class="comments-label">Comments</div>
+          <textarea class="comments-area" id="commentsArea" placeholder="Comments"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Antibiotics -->
+    <div class="panel antibiotics">
+      <div class="panel-hd">Antibiotics</div>
+      <div class="ab-search-bar">
+        <span class="ab-search-icon">🔍</span>
+        <input class="ab-search-input" type="text" placeholder="검색..." id="drugSearch" oninput="filterDrugs(this.value)">
+        <button class="ab-search-btn">검색</button>
+      </div>
+      <div style="overflow-y:auto;flex:1;min-height:0;">
+        <table class="drug-table">
+          <thead><tr>
+            <th style="width:24px;"></th>
+            <th>오더명</th>
+            <th style="width:68px;"></th>
+          </tr></thead>
+          <tbody id="drugTableBody"></tbody>
+        </table>
+      </div>
+      <div class="ab-footer">
+        <button class="select-copy-btn" onclick="copySelected()">선택복사</button>
+      </div>
+    </div>
+
+  </div><!-- /row2 -->
+
+</div><!-- /workspace -->
+
+<script>
+/* ── Drug list ── */
+const drugs = [
+  { name:"CefTRiaxone Inj 2g/V",    generic:"ceftriaxone",                   detail:"[IV]",          restricted:false },
+  { name:"Invanz Inj 1g/V",          generic:"ertapenem",                     detail:"1 [Mix IV]",    restricted:true  },
+  { name:"Banan 100mg/T",            generic:"cefpodoxime",                   detail:"200mg  [P.O]",  restricted:false },
+  { name:"Suprax 100mg/C",           generic:"cefixime",                      detail:"400mg  [P.O]",  restricted:false },
+  { name:"Septrin 400/80mg/T",       generic:"sulfamethoxazole/trimethoprim", detail:"2 tab [P.O]",   restricted:false },
+  { name:"Monurol Powder 3g 8g/Pk", generic:"fosfomycin trometamol",         detail:"3g  [P.O]",     restricted:false },
+  { name:"Nitrofurantoin 50mg/C",    generic:"nitrofurantoin",                detail:"cap [P.O] [S]", restricted:false },
+];
+
+let selected = new Set();
+let currentList = [...drugs];
+
+function renderDrugs(list) {
+  const tbody = document.getElementById('drugTableBody');
+  tbody.innerHTML = '';
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="3" class="no-data">결과 없음</td></tr>';
+    return;
+  }
+  list.forEach(d => {
+    const chk = selected.has(d.name) ? 'checked' : '';
+    const tr = document.createElement('tr');
+    if (selected.has(d.name)) tr.classList.add('checked');
+    const safe = d.name.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+    tr.innerHTML = `
+      <td style="text-align:center;">
+        <input type="checkbox" class="drug-checkbox" ${chk} onchange="toggleSelect('${safe}',this)">
+      </td>
+      <td>
+        <div class="drug-main">${d.name} <span class="drug-gen">(${d.generic})</span></div>
+        <div class="drug-detail">${d.detail}</div>
+      </td>
+      <td style="text-align:right;padding-right:5px;">
+        ${d.restricted ? `<span class="restricted-badge" onclick="event.stopPropagation();showRestricted('${safe}')">재한항균제</span>` : ''}
+      </td>`;
+    tr.onclick = e => {
+      if (e.target.type==='checkbox'||e.target.classList.contains('restricted-badge')) return;
+      const cb = tr.querySelector('.drug-checkbox');
+      cb.checked = !cb.checked;
+      toggleSelect(d.name, cb);
+    };
+    tbody.appendChild(tr);
+  });
+}
+
+function toggleSelect(name, cb) {
+  if (cb.checked) selected.add(name); else selected.delete(name);
+  renderDrugs(currentList);
+}
+
+function filterDrugs(val) {
+  const q = val.toLowerCase();
+  currentList = drugs.filter(d =>
+    d.name.toLowerCase().includes(q)||d.generic.toLowerCase().includes(q));
+  renderDrugs(currentList);
+}
+
+function showRestricted(name) {
+  alert(`제한항균제: ${name}\n\n이 약제는 제한항균제입니다.\n처방 전 감염내과 또는 약제팀의 승인이 필요합니다.`);
+}
+
+function copySelected() {
+  if (!selected.size) { alert('복사할 항생제를 선택해주세요.'); return; }
+  const text = [...selected].join('\n');
+  navigator.clipboard.writeText(text).catch(()=>{});
+  alert(`선택된 ${selected.size}개 항생제가 복사되었습니다.\n\n${text}`);
+}
+
+/* ── Diagnosis maps ── */
+const firstDrugMap = {
+  'Cystitis':                   '3rd generation cephalosporin',
+  'Pyelonephritis':             'Ceftriaxone IV',
+  'Asymptomatic bacteriuria':   '',
+  'Prostatitis':                'Ciprofloxacin',
+  'Epididymo-orchitis':         'Ceftriaxone IM',
+  'Cervicitis':                 'Ceftriaxone IM',
+  'Endomyometritis':            'Ceftriaxone or Cefoxitin IM',
+  'Episiotomy infection':       'Amoxicillin/Clavulanate',
+  'Vaginitis':                  'Metronidazole',
+  'Pelvic inflammatory disease':'Ceftriaxone or Cefoxitin IM',
+};
+const secondDrugMap = {
+  'Epididymo-orchitis':         'Doxycycline',
+  'Endomyometritis':            'Metronidazole + Doxycycline',
+  'Pelvic inflammatory disease':'Metronidazole + Doxycycline',
+};
+const commentsMap = {
+  'Cystitis':'Enterobacterlacea, S. saprophyticus, enterococci\n\n• Bacterial Cystitis, Acute, Uncomplicated\n\n1. 진단기준\n1) 임상적: 급뇨, 빈뇨, 자궁상부 불편감; 지난 4주간 요로계 증상이 있는 경우: 발열과 옆구리 통증 없음.\n2) 검사: >100 CFU/mL 께주된 중간요 배양; 양성의 leukocyte esterase test; >9 WBCs/HPF\n3) 성적으로 활동적인 여성에서는 질염, 클라미디아, 임질균, 헤르페스를 감별한다.',
+  'Pyelonephritis':'E. coli, Klebsiella, Proteus\n\n• Acute Pyelonephritis\n\n1. 진단기준\n1) 임상적: 발열, 오한, 옆구리 통증, 두드림 압통\n2) 검사: 뇨배양 양성, 혈액배양 고려',
+  'Asymptomatic bacteriuria':'• Asymptomatic Bacteriuria\n\n임신부와 비뇨기과적 시술 전에만 치료 적응증이 있음.',
+  'Prostatitis':'E. coli, Enterobacteriaceae\n\n• Acute Bacterial Prostatitis\n\n치료기간: 급성 4주, 만성 6~12주',
+  'Epididymo-orchitis':'N. gonorrhoeae, C. trachomatis (성전파성)\nE. coli, Enterobacteriaceae (비성전파성)\n\n• 성전파성: ceftriaxone IM 1회 + doxycycline 10일',
+  'Cervicitis':'N. gonorrhoeae, C. trachomatis\n\n• 임질 및 클라미디아 동시 치료 권고',
+  'Endomyometritis':'분만 후 자궁내막염\n\n• 호기성/혐기성 혼합 감염',
+  'Episiotomy infection':'피부 및 연조직 세균\n\n• 분만 후 절개부위 감염',
+  'Vaginitis':'Gardnerella vaginalis (bacterial vaginosis)\nTrichomonas vaginalis\n\n• BV: metronidazole 500mg PO BID 7일',
+  'Pelvic inflammatory disease':'N. gonorrhoeae, C. trachomatis, 혐기균\n\n• (ceftriaxone or cefoxitin) IM 1회 + metronidazole + doxycycline\n• 입원 기준: 임신, 중증, 외래 치료 실패',
+};
+
+function selectDiag(el) {
+  document.querySelectorAll('.diag-item').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+  const d = el.textContent.trim();
+  document.getElementById('firstDrug').value    = firstDrugMap[d]  ?? '';
+  document.getElementById('secondDrug').value   = secondDrugMap[d] ?? '';
+  document.getElementById('commentsArea').value = commentsMap[d]   ?? '';
+}
+
+function selectClinical(el) {
+  document.querySelectorAll('.clinical-list li').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+document.querySelectorAll('.site-list li').forEach(li => {
+  li.onclick = () => {
+    document.querySelectorAll('.site-list li').forEach(e => e.classList.remove('selected'));
+    li.classList.add('selected');
+  };
+});
+
+/* ── Timeline slider ── */
+function onSlider(val) {
+  const idx = parseInt(val);
+  document.querySelectorAll('.tl-label').forEach((lbl,i) => {
+    lbl.classList.toggle('active', i === idx);
+  });
+}
+
+document.querySelectorAll('.tl-label').forEach(lbl => {
+  lbl.onclick = () => {
+    const idx = parseInt(lbl.dataset.idx);
+    document.getElementById('tlSlider').value = idx;
+    onSlider(idx);
+  };
+});
+
+// init
+renderDrugs(currentList);
+</script>
+</body>
+</html>
